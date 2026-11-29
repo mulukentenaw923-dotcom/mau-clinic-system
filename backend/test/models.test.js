@@ -18,6 +18,11 @@ test('user role is restricted and password hash is omitted from JSON', async () 
   user.role = 'super_admin';
   await user.validate();
   assert.equal(user.toJSON().passwordHash, undefined);
+
+  for (const role of ['administrator', 'receptionist', 'card_room_officer', 'doctor', 'nurse', 'emergency_staff', 'pharmacist', 'laboratory_technician', 'cashier', 'clinic_manager', 'patient']) {
+    user.role = role;
+    await user.validate();
+  }
 });
 
 test('students require a university ID while visitors may omit it', async () => {

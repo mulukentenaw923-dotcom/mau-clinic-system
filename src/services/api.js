@@ -1,3 +1,5 @@
+import { safeStorage } from './safeStorage.js';
+
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
 export async function readApiResponse(response) {
@@ -14,7 +16,7 @@ export async function readApiResponse(response) {
 
 export async function apiRequest(path, options = {}) {
   const baseUrl = API_BASE_URL || `${window.location.origin}/api/`;
-  const token = window.localStorage.getItem('token');
+  const token = safeStorage.getItem('token');
 
   const response = await fetch(new URL(path, `${baseUrl.replace(/\/+$/, '')}/`), {
     headers: {

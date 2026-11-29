@@ -1,4 +1,7 @@
 import mongoose from 'mongoose';
+import { loadEnvironment } from './loadEnvironment.js';
+
+loadEnvironment();
 
 export async function connectDatabase() {
   const uri = process.env.MONGODB_URI;

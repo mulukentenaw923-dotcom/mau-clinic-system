@@ -1,14 +1,19 @@
-import 'dotenv/config';
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
 import mongoose from 'mongoose';
 import { connectDatabase, disconnectDatabase } from './config/db.js';
+import { loadEnvironment } from './config/loadEnvironment.js';
+import { seedInitialAdmin } from './config/seedAdmin.js';
 import authRoutes from './routes/authRoutes.js';
 import publicRoutes from './routes/publicRoutes.js';
 import ehrRoutes from './routes/ehrRoutes.js';
 import inventoryRoutes from './routes/inventoryRoutes.js';
 import patientRoutes from './routes/patientRoutes.js';
+import contactRoutes from './routes/contactRoutes.js';
+import reportRoutes from './routes/reportRoutes.js';
+
+loadEnvironment();
 
 if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
   throw new Error('JWT_SECRET must contain at least 32 characters.');
@@ -36,6 +41,8 @@ app.use('/api/v1/public', publicRoutes);
 app.use('/api/patients', patientRoutes);
 app.use('/api/ehr', ehrRoutes);
 app.use('/api/inventory', inventoryRoutes);
+app.use('/api/contact', contactRoutes);
+app.use('/api/reports', reportRoutes);
 
 app.use((_request, response) => response.status(404).json({ error: 'Route not found.' }));
 app.use((error, _request, response, _next) => {
@@ -57,6 +64,7 @@ let server;
 
 async function startServer() {
   await connectDatabase();
+  await seedInitialAdmin();
   server = app.listen(port, () => console.log(`MAU Clinic API listening on port ${port}.`));
 }
 

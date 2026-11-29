@@ -1,401 +1,324 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from "react";
+import Login from "./components/Login";
+import Navbar from "./components/Navbar";
+import Sidebar from "./components/Sidebar";
+import AdminDashboard from "./components/dashboards/AdminDashboard";
+import DirectorDashboard from "./components/dashboards/DirectorDashboard";
+import ReceptionDashboard from "./components/dashboards/ReceptionDashboard";
+import TriageDashboard from "./components/dashboards/TriageDashboard";
+import DoctorDashboard from "./components/dashboards/DoctorDashboard";
+import NursingDashboard from "./components/dashboards/NursingDashboard";
+import LaboratoryDashboard from "./components/dashboards/LaboratoryDashboard";
+import PharmacyDashboard from "./components/dashboards/PharmacyDashboard";
+import EmergencyDashboard from "./components/dashboards/EmergencyDashboard";
+import RecordsDashboard from "./components/dashboards/RecordsDashboard";
+import PortalDashboard from "./components/dashboards/PortalDashboard";
+import { createInitialClinicData, dashboardItems } from "./data/mockClinicData";
+import { initializeDemoAccounts, listDemoAccounts, restoreDemoSession, signOutDemo } from "./services/mockClinicAuth";
+import { safeStorage } from "./services/safeStorage";
+import "./ClinicWorkspace.css";
 
-const departments = [
-  { id: 'admin', name: 'Admin', description: 'Manage staff oversight, generate operational reports, configure security settings, and supervise clinic workflows.', mark: 'AD', accent: 'linear-gradient(135deg, #0891b2, #0369a1)' },
-  { id: 'cardroom', name: 'Card Room', description: 'Register patients, create medical history cards, archive files, and search existing records.', mark: 'CR', accent: 'linear-gradient(135deg, #10b981, #047857)' },
-  { id: 'emergency', name: 'Emergency Room', description: 'Handle urgent admissions, critical triage, immediate care assignments, and emergency transfers.', mark: 'ER', accent: 'linear-gradient(135deg, #f43f5e, #be123c)' },
-  { id: 'pharmacy', name: 'Pharmacy', description: 'Review prescriptions, dispense medications, monitor stock balances, and track expiration dates.', mark: 'PH', accent: 'linear-gradient(135deg, #8b5cf6, #6d28d9)' },
-  { id: 'laboratory', name: 'Laboratory', description: 'Process diagnostic test orders, track specimens, record findings, and publish results.', mark: 'LB', accent: 'linear-gradient(135deg, #f59e0b, #b45309)' },
-  { id: 'doctor', name: 'Doctor', description: 'Review patient queues, record diagnoses, order laboratory tests, and prescribe medication.', mark: 'DR', accent: 'linear-gradient(135deg, #06b6d4, #0e7490)' },
-];
+const DATA_KEY = "mau_clinic_data_v1";
+const STORAGE_WARNING = "Browser storage is restricted. Changes are kept in memory and will be lost when this page closes.";
 
-const publicPages = ['Home', 'About Us', 'Services', 'Contact'];
-
-const styles = {
-  root: {
-    minHeight: '100vh',
-    background: 'radial-gradient(ellipse at 75% -10%, #123a38 0%, #0c2027 38%, #09121d 78%)',
-    color: '#edf5f2',
-    fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-  },
-  navbar: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 14,
-    minHeight: 76,
-    padding: '12px clamp(18px, 5vw, 64px)',
-    borderBottom: '1px solid rgba(166, 204, 194, 0.13)',
-    background: 'rgba(7, 17, 26, 0.9)',
-  },
-  logoContainer: { display: 'flex', minWidth: 0, alignItems: 'center', gap: 11 },
-  logoBadge: {
-    display: 'grid',
-    width: 42,
-    height: 42,
-    flex: '0 0 42px',
-    placeItems: 'center',
-    borderRadius: 10,
-    background: '#0d7568',
-    color: '#eafff8',
-    fontSize: 13,
-    fontWeight: 800,
-  },
-  logoText: { overflow: 'hidden', color: '#f1f7f4', fontSize: 14, fontWeight: 700, textOverflow: 'ellipsis' },
-  navLinks: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 5 },
-  navLink: {
-    minHeight: 38,
-    padding: '0 11px',
-    border: '1px solid transparent',
-    borderRadius: 7,
-    background: 'transparent',
-    color: '#afc3c0',
-    cursor: 'pointer',
-    fontSize: 13,
-    fontWeight: 600,
-  },
-  activeNavLink: {
-    minHeight: 38,
-    padding: '0 11px',
-    border: '1px solid rgba(84, 208, 177, 0.26)',
-    borderRadius: 7,
-    background: 'rgba(13, 117, 104, 0.2)',
-    color: '#8ee2c9',
-    cursor: 'pointer',
-    fontSize: 13,
-    fontWeight: 700,
-  },
-  loginNavButton: {
-    minHeight: 38,
-    marginLeft: 5,
-    padding: '0 16px',
-    border: '1px solid #178b79',
-    borderRadius: 7,
-    background: '#0d7568',
-    color: '#f2fffb',
-    cursor: 'pointer',
-    fontSize: 13,
-    fontWeight: 700,
-  },
-  logoutNavButton: {
-    minHeight: 38,
-    marginLeft: 5,
-    padding: '0 14px',
-    border: '1px solid rgba(255, 164, 143, 0.35)',
-    borderRadius: 7,
-    background: 'rgba(138, 54, 48, 0.22)',
-    color: '#ffd0c7',
-    cursor: 'pointer',
-    fontSize: 13,
-    fontWeight: 700,
-  },
-  main: { width: 'min(1120px, 100%)', minHeight: 'calc(100vh - 138px)', margin: '0 auto', padding: '44px clamp(18px, 5vw, 64px) 60px' },
-  eyebrow: { color: '#75cdb4', fontSize: 11, fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase' },
-  hero: {
-    position: 'relative',
-    display: 'flex',
-    minHeight: 'min(520px, 62vh)',
-    alignItems: 'center',
-    overflow: 'hidden',
-    padding: '56px clamp(22px, 7vw, 80px)',
-    border: '1px solid rgba(166, 204, 194, 0.14)',
-    borderRadius: 14,
-    backgroundColor: '#153c39',
-    backgroundImage: 'linear-gradient(90deg, rgba(5, 23, 24, 0.92), rgba(5, 23, 24, 0.63) 55%, rgba(5, 23, 24, 0.12)), url("/mekdela-campus.jpg")',
-    backgroundPosition: 'center',
-    backgroundSize: 'cover',
-  },
-  heroText: { position: 'relative', zIndex: 1, maxWidth: 630 },
-  heroTitle: { margin: '15px 0 14px', color: '#f4fbf7', fontSize: 'clamp(34px, 6vw, 58px)', fontWeight: 700, lineHeight: 1.08 },
-  heroSubtitle: { maxWidth: 550, margin: 0, color: '#c4d6d1', fontSize: 16, lineHeight: 1.7 },
-  primaryButton: {
-    minHeight: 46,
-    marginTop: 24,
-    padding: '0 18px',
-    border: '1px solid #36a991',
-    borderRadius: 7,
-    background: '#0d7568',
-    color: '#f2fffb',
-    cursor: 'pointer',
-    fontSize: 14,
-    fontWeight: 700,
-  },
-  pageHeading: { margin: '0 0 12px', color: '#f1f8f5', fontSize: 32, lineHeight: 1.2 },
-  pageCopy: { maxWidth: 760, margin: 0, color: '#b5c8c3', fontSize: 15, lineHeight: 1.8 },
-  pageIntro: { marginBottom: 28 },
-  serviceGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 230px), 1fr))', gap: 12, marginTop: 26 },
-  serviceCard: { minHeight: 146, padding: 18, border: '1px solid rgba(166, 204, 194, 0.15)', borderRadius: 9, background: 'rgba(13, 29, 38, 0.82)' },
-  serviceMark: { color: '#5fd2af', fontSize: 11, fontWeight: 800, letterSpacing: '0.08em' },
-  serviceTitle: { margin: '12px 0 6px', color: '#edf6f2', fontSize: 17 },
-  serviceCopy: { margin: 0, color: '#a8bfba', fontSize: 13, lineHeight: 1.6 },
-  contactList: { display: 'grid', maxWidth: 720, gap: 0, marginTop: 30, borderTop: '1px solid rgba(166, 204, 194, 0.16)' },
-  contactRow: { display: 'grid', gridTemplateColumns: '120px minmax(0, 1fr)', gap: 18, padding: '17px 0', borderBottom: '1px solid rgba(166, 204, 194, 0.16)' },
-  contactLabel: { color: '#87a29b', fontSize: 13 },
-  contactValue: { color: '#e6f1ed', fontSize: 14, lineHeight: 1.6 },
-  loginWrap: { display: 'grid', minHeight: 'calc(100vh - 180px)', placeItems: 'center' },
-  loginCard: { width: 'min(460px, 100%)', padding: 'clamp(22px, 5vw, 34px)', border: '1px solid rgba(166, 204, 194, 0.16)', borderRadius: 13, background: 'rgba(11, 25, 34, 0.94)', boxShadow: '0 24px 70px rgba(0, 0, 0, 0.28)' },
-  loginMark: { display: 'grid', width: 48, height: 48, margin: '0 auto 16px', placeItems: 'center', borderRadius: 12, background: '#0d7568', color: '#eafff8', fontWeight: 800 },
-  loginTitle: { margin: 0, color: '#f1f8f5', fontSize: 24, textAlign: 'center' },
-  loginSubtitle: { margin: '8px 0 24px', color: '#a8bfba', fontSize: 13, textAlign: 'center' },
-  form: { display: 'grid', gap: 15 },
-  label: { display: 'grid', gap: 7, color: '#d3e2dd', fontSize: 13, fontWeight: 600 },
-  input: { width: '100%', minHeight: 44, padding: '10px 12px', border: '1px solid rgba(166, 204, 194, 0.23)', borderRadius: 7, outline: 'none', background: '#0a1721', color: '#f3faf7', fontSize: 14 },
-  error: { margin: 0, padding: '10px 12px', border: '1px solid rgba(255, 130, 120, 0.35)', borderRadius: 7, background: 'rgba(126, 43, 40, 0.2)', color: '#ffc6bf', fontSize: 13 },
-  dashboardHeader: { display: 'flex', flexWrap: 'wrap', alignItems: 'end', justifyContent: 'space-between', gap: 14, marginBottom: 28 },
-  dashboardTitle: { margin: '8px 0 0', color: '#f1f8f5', fontSize: 30 },
-  userPill: { padding: '8px 11px', border: '1px solid rgba(166, 204, 194, 0.16)', borderRadius: 7, background: 'rgba(13, 29, 38, 0.8)', color: '#b9cec8', fontSize: 12 },
-  departmentGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 400px), 1fr))', gap: 22 },
-  departmentButton: { display: 'flex', minHeight: 260, minWidth: 0, flexDirection: 'column', alignItems: 'stretch', padding: 26, border: '1px solid rgba(166, 204, 194, 0.17)', borderRadius: 13, background: 'linear-gradient(145deg, rgba(17, 35, 44, 0.98), rgba(11, 25, 34, 0.88))', color: '#edf5f2', cursor: 'pointer', textAlign: 'left', boxShadow: '0 16px 34px rgba(0, 0, 0, 0.2)' },
-  departmentCardHeader: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 },
-  departmentMark: { display: 'grid', width: 50, height: 50, placeItems: 'center', borderRadius: 12, color: '#fff', fontSize: 13, fontWeight: 800, boxShadow: '0 8px 18px rgba(0, 0, 0, 0.25)' },
-  departmentName: { display: 'block', margin: '2px 0 10px', color: '#f2f8f5', fontSize: 21, fontWeight: 700 },
-  departmentCopy: { display: 'block', maxWidth: 470, color: '#a8bfba', fontSize: 14, lineHeight: 1.7 },
-  departmentArrow: { color: '#70cbb0', fontSize: 22 },
-  departmentCardFooter: { marginTop: 'auto', paddingTop: 18, borderTop: '1px solid rgba(166, 204, 194, 0.13)', color: '#79d9be', fontSize: 12, fontWeight: 700 },
-  backButton: { minHeight: 38, marginBottom: 22, padding: '0 12px', border: '1px solid rgba(166, 204, 194, 0.2)', borderRadius: 7, background: 'rgba(13, 29, 38, 0.8)', color: '#c5d8d2', cursor: 'pointer', fontSize: 13, fontWeight: 600 },
-  workspacePanel: { padding: 'clamp(20px, 4vw, 32px)', border: '1px solid rgba(166, 204, 194, 0.16)', borderRadius: 11, background: 'rgba(13, 29, 38, 0.86)' },
-  workspaceMark: { display: 'grid', width: 50, height: 50, marginBottom: 16, placeItems: 'center', borderRadius: 11, background: 'rgba(13, 117, 104, 0.22)', color: '#79d9be', fontSize: 13, fontWeight: 800 },
-  workspaceTitle: { margin: '0 0 8px', color: '#f2f8f5', fontSize: 26 },
-  workspaceCopy: { maxWidth: 700, margin: 0, color: '#adc2bc', fontSize: 14, lineHeight: 1.7 },
-  workspaceTools: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 10, marginTop: 24 },
-  toolItem: { minHeight: 68, padding: '14px 15px', border: '1px solid rgba(166, 204, 194, 0.13)', borderRadius: 8, background: 'rgba(7, 17, 26, 0.62)', color: '#c6d9d3', fontSize: 13, fontWeight: 600 },
-  footer: { display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, padding: '16px clamp(18px, 5vw, 64px)', borderTop: '1px solid rgba(166, 204, 194, 0.12)', color: '#819a94', fontSize: 11 },
+const dashboardComponents = {
+  admin: AdminDashboard,
+  director: DirectorDashboard,
+  reception: ReceptionDashboard,
+  triage: TriageDashboard,
+  doctor: DoctorDashboard,
+  nursing: NursingDashboard,
+  laboratory: LaboratoryDashboard,
+  pharmacy: PharmacyDashboard,
+  emergency: EmergencyDashboard,
+  records: RecordsDashboard,
+  portal: PortalDashboard,
 };
 
-const workspaceTools = {
-  admin: ['Staff accounts', 'Clinic reports', 'System activity', 'Department settings'],
-  cardroom: ['Register patient', 'Find medical record', 'Issue queue number', 'Patient history'],
-  emergency: ['Triage queue', 'Urgent admissions', 'Emergency cases', 'Care handover'],
-  pharmacy: ['Prescription queue', 'Dispense medicine', 'Inventory levels', 'Reorder watch'],
-  laboratory: ['New test orders', 'Work in progress', 'Record results', 'Result history'],
-  doctor: ['Patient queue', 'Consultation notes', 'Diagnosis records', 'Prescriptions'],
-};
-
-export default function App() {
-  const [currentPage, setCurrentPage] = useState('Login');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [selectedDepartment, setSelectedDepartment] = useState(null);
-
-  function showPage(page) {
-    setCurrentPage(page);
-    setError('');
+function loadClinicData() {
+  try {
+    const saved = safeStorage.getItem(DATA_KEY);
+    if (!saved) return { data: createInitialClinicData(), warning: "" };
+    const data = JSON.parse(saved);
+    if (!data || !Array.isArray(data.patients) || !Array.isArray(data.appointments) || !Array.isArray(data.visits)) {
+      throw new Error("The saved demo records are missing required clinic data.");
+    }
+    return { data, warning: "" };
+  } catch (error) {
+    return {
+      data: createInitialClinicData(),
+      warning: error.message || "Saved demo records could not be loaded. Reset to sample data to continue.",
+    };
   }
+}
 
-  function handleLogin(event) {
-    event.preventDefault();
-    if (!email.trim() || !password) {
-      setError('Enter your email address and password to continue.');
+function HomePage({ onLogin, onWorkspace, signedIn, notify }) {
+  const demoEmail = import.meta.env.VITE_DEMO_EMAIL || "mulu@gmail.com";
+  const demoUsername = import.meta.env.VITE_DEMO_USERNAME || "mulu";
+  const demoPassword = import.meta.env.VITE_DEMO_PASSWORD || "12345678";
+  const scrollTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+
+  const copyCredentials = async () => {
+    if (!demoPassword) {
+      notify("No demo credentials are configured. Create a local account to continue.", "error");
       return;
     }
-    setError('');
-    setIsLoggedIn(true);
-    setSelectedDepartment(null);
-    setCurrentPage('Departments');
-  }
-
-  function handleLogout() {
-    setIsLoggedIn(false);
-    setSelectedDepartment(null);
-    setEmail('');
-    setPassword('');
-    setError('');
-    setCurrentPage('Login');
-  }
-
-  function renderPublicPage() {
-    if (currentPage === 'Home') {
-      return (
-        <section style={styles.hero}>
-          <div style={styles.heroText}>
-            <span style={styles.eyebrow}>Mekdela Amba University Clinic</span>
-            <h1 style={styles.heroTitle}>Care for our campus community.</h1>
-            <p style={styles.heroSubtitle}>A connected digital platform for patient services, clinical teams, and campus healthcare operations.</p>
-            <button onClick={() => showPage('Login')} style={styles.primaryButton} type="button">Access clinic system</button>
-          </div>
-        </section>
-      );
+    try {
+      await navigator.clipboard.writeText(`Email: ${demoEmail}\nUsername: ${demoUsername}\nPassword: ${demoPassword}`);
+      notify("Demo credentials copied to clipboard.");
+    } catch {
+      notify("Clipboard access is unavailable. Use the configured demo email and password.", "error");
     }
+  };
 
-    if (currentPage === 'About Us') {
-      return (
-        <section style={styles.pageIntro}>
-          <span style={styles.eyebrow}>About the clinic</span>
-          <h1 style={styles.pageHeading}>Connected care for the university community.</h1>
-          <p style={styles.pageCopy}>The Mekdela Amba University Clinic Management System connects patient services, emergency response, clinicians, pharmacy, laboratory, and administration through coordinated digital workflows.</p>
-        </section>
-      );
-    }
-
-    if (currentPage === 'Services') {
-      return (
-        <section>
-          <div style={styles.pageIntro}>
-            <span style={styles.eyebrow}>Clinic operations</span>
-            <h1 style={styles.pageHeading}>Departments and services</h1>
-            <p style={styles.pageCopy}>Choose a department workspace after signing in to access its clinic tools.</p>
-          </div>
-          <div style={styles.serviceGrid}>
-            {departments.map((department) => (
-              <article key={department.id} style={styles.serviceCard}>
-                <span style={styles.serviceMark}>{department.mark}</span>
-                <h2 style={styles.serviceTitle}>{department.name}</h2>
-                <p style={styles.serviceCopy}>{department.description}.</p>
-              </article>
-            ))}
-          </div>
-        </section>
-      );
-    }
-
-    return (
-      <section>
-        <div style={styles.pageIntro}>
-          <span style={styles.eyebrow}>Contact and support</span>
-          <h1 style={styles.pageHeading}>Contact the clinic team.</h1>
-          <p style={styles.pageCopy}>For campus healthcare support or system access, reach the Mekdela Amba University Clinic.</p>
-        </div>
-        <div style={styles.contactList}>
-          <div style={styles.contactRow}><span style={styles.contactLabel}>Location</span><strong style={styles.contactValue}>Mekdela Amba University Main Campus, Amhara Region, Ethiopia</strong></div>
-          <div style={styles.contactRow}><span style={styles.contactLabel}>Email</span><a href="mailto:clinic.support@mau.edu.et" style={styles.contactValue}>clinic.support@mau.edu.et</a></div>
-          <div style={styles.contactRow}><span style={styles.contactLabel}>Phone</span><a href="tel:+251331112222" style={styles.contactValue}>+251 33 111 2222</a></div>
-        </div>
-      </section>
-    );
-  }
-
-  function renderLogin() {
-    return (
-      <section style={styles.loginWrap}>
-        <div style={styles.loginCard}>
-          <div style={styles.loginMark}>MAU</div>
-          <h1 style={styles.loginTitle}>System Login</h1>
-          <p style={styles.loginSubtitle}>Enter your credentials to continue.</p>
-          <form onSubmit={handleLogin} style={styles.form}>
-            <label style={styles.label}>
-              Email Address
-              <input autoComplete="username" onChange={(event) => setEmail(event.target.value)} placeholder="user@mau.edu.et" required style={styles.input} type="email" value={email} />
-            </label>
-            <label style={styles.label}>
-              Password
-              <input autoComplete="current-password" onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" required style={styles.input} type="password" value={password} />
-            </label>
-            {error && <p role="alert" style={styles.error}>{error}</p>}
-            <button style={styles.primaryButton} type="submit">Sign In</button>
-          </form>
-        </div>
-      </section>
-    );
-  }
-
-  function renderDepartments() {
-    return (
-      <section>
-        <div style={styles.dashboardHeader}>
-          <div>
-            <span style={styles.eyebrow}>Clinic workspace</span>
-            <h1 style={styles.dashboardTitle}>Choose a department</h1>
-          </div>
-          <span style={styles.userPill}>{email}</span>
-        </div>
-        <div style={styles.departmentGrid}>
-          {departments.map((department) => (
-            <button
-              key={department.id}
-              onClick={() => {
-                setSelectedDepartment(department);
-                setCurrentPage('Workspace');
-              }}
-              style={styles.departmentButton}
-              type="button"
-            >
-              <span style={styles.departmentCardHeader}>
-                <span style={{ ...styles.departmentMark, background: department.accent }}>{department.mark}</span>
-                <span aria-hidden="true" style={styles.departmentArrow}>→</span>
-              </span>
-              <span style={{ display: 'block' }}>
-                <strong style={styles.departmentName}>{department.name}</strong>
-                <span style={styles.departmentCopy}>{department.description}</span>
-              </span>
-              <span style={styles.departmentCardFooter}>Open Workspace</span>
-            </button>
-          ))}
-        </div>
-      </section>
-    );
-  }
-
-  function renderWorkspace() {
-    return (
-      <section>
-        <button
-          onClick={() => {
-            setSelectedDepartment(null);
-            setCurrentPage('Departments');
-          }}
-          style={styles.backButton}
-          type="button"
-        >
-          ← Back to Departments
+  return (
+    <div className="public-home">
+      <header className="home-topbar">
+        <button type="button" className="home-brand" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
+          <span className="brand-mark brand-mark-small">MAU</span>
+          <span><strong>Mekdela Amba University Clinic</strong><small>Care, connected.</small></span>
         </button>
-        <div style={styles.workspacePanel}>
-          <div style={styles.workspaceMark}>{selectedDepartment.mark}</div>
-          <span style={styles.eyebrow}>Department workspace</span>
-          <h1 style={styles.workspaceTitle}>{selectedDepartment.name}</h1>
-          <p style={styles.workspaceCopy}>{selectedDepartment.description}. Use the workspace tools below to continue clinic operations.</p>
-          <div style={styles.workspaceTools}>
-            {workspaceTools[selectedDepartment.id].map((tool) => <div key={tool} style={styles.toolItem}>{tool}</div>)}
-          </div>
+        <nav className="home-nav" aria-label="Main navigation">
+          <button type="button" onClick={() => scrollTo("home")}>Home</button>
+          <button type="button" onClick={() => scrollTo("about")}>About</button>
+          <button type="button" onClick={() => scrollTo("services")}>Services</button>
+          <button type="button" onClick={() => scrollTo("contact")}>Contact</button>
+        </nav>
+        <div className="home-actions">
+          <span className="demo-pill"><span /> LOCAL DEMO</span>
+          {signedIn
+            ? <button type="button" className="primary-button home-login-button" onClick={onWorkspace}>Open workspace <span aria-hidden="true">→</span></button>
+            : <button type="button" className="primary-button home-login-button" onClick={onLogin}>Sign in <span aria-hidden="true">→</span></button>}
         </div>
-      </section>
-    );
+      </header>
+
+      <main>
+        <section className="home-hero" id="home">
+          <div className="hero-ambient hero-ambient-a" /><div className="hero-ambient hero-ambient-b" />
+          <div className="home-hero-copy">
+            <p className="eyebrow"><span className="eyebrow-line" /> MEKDELA AMBA UNIVERSITY · STUDENT HEALTH SERVICES</p>
+            <h1>Better care starts<br />with <span>being connected.</span></h1>
+            <p className="home-hero-description">A unified clinic workspace for patient services, clinical teams, and campus health. Designed to keep every step of care moving together.</p>
+            <div className="hero-actions">
+              <button type="button" className="primary-button hero-primary" onClick={signedIn ? onWorkspace : onLogin}>{signedIn ? "Go to workspace" : "Access clinic workspace"} <span aria-hidden="true">→</span></button>
+              <button type="button" className="hero-secondary" onClick={() => scrollTo("services")}><span className="play-symbol">⌄</span> Explore clinic services</button>
+            </div>
+            <div className="hero-trust"><span className="trust-dot" /><span>Connected teams</span><i /><span>Coordinated care</span><i /><span>Campus focused</span></div>
+          </div>
+          <div className="hero-visual" aria-hidden="true">
+            <div className="hero-orbit orbit-outer" /><div className="hero-orbit orbit-inner" />
+            <div className="hero-cross-card"><div className="hero-cross">✚</div><span>MAU CLINIC</span><strong>Care, connected.</strong><div className="hero-card-line" /><small>STUDENT & STAFF HEALTH</small></div>
+            <div className="floating-stat floating-stat-one"><span className="floating-icon">♡</span><span><small>Connected services</small><strong>11 workspaces</strong></span></div>
+            <div className="floating-stat floating-stat-two"><span className="floating-icon">✓</span><span><small>Clinic status</small><strong>Ready to serve</strong></span></div>
+          </div>
+          <div className="hero-bottom-note"><span>01</span><span>HEALTHCARE FOR THE MAU COMMUNITY</span><span className="hero-note-line" /></div>
+        </section>
+
+        <section className="home-metrics" aria-label="Clinic highlights">
+          <div><strong>11</strong><span>Connected dashboards</span></div>
+          <div><strong>01</strong><span>Unified clinic workspace</span></div>
+          <div><strong>∞</strong><span>Care at every step</span></div>
+          <div><strong>MAU</strong><span>Our campus community</span></div>
+        </section>
+
+        <section className="home-about home-section" id="about">
+          <div className="section-intro"><p className="eyebrow">ABOUT THE CLINIC</p><h2>One campus.<br /><span>Connected care.</span></h2></div>
+          <div className="about-copy"><p className="about-lead">The Mekdela Amba University Clinic supports the wellbeing of students, staff, and visitors with coordinated health services.</p><p>This demonstration brings clinic operations together in one place: from patient registration and triage to consultation, diagnostics, pharmacy, and health records. Each team can focus on the next step in care.</p><div className="about-note"><span>✦</span><p>This site runs as a local-only demo with synthetic records. It is not connected to a live clinic or patient database.</p></div></div>
+        </section>
+
+        <section className="home-services home-section" id="services">
+          <div className="section-heading-row"><div><p className="eyebrow">CLINIC SERVICES</p><h2>Every service, in sync.</h2><p>Explore the teams and tools that make up the clinic workspace.</p></div><button type="button" className="text-arrow" onClick={signedIn ? onWorkspace : onLogin}>Explore all workspaces <span>→</span></button></div>
+          <div className="service-showcase-grid">
+            {[
+              ["01", "Patient services", "Registration, reception, and appointment coordination.", "♙", "teal"],
+              ["02", "Clinical care", "Triage, physician consultation, and nursing observation.", "✚", "blue"],
+              ["03", "Diagnostics", "Laboratory workflows, results, and medical records.", "⌕", "amber"],
+              ["04", "Medication", "Prescription review, dispensing, and stock visibility.", "▤", "purple"],
+              ["05", "Urgent response", "Emergency arrival tracking and care coordination.", "!", "red"],
+              ["06", "Campus portal", "Student and staff appointment self-service.", "◎", "teal"],
+            ].map(([number, title, copy, icon, tone]) => <article className="service-showcase-card" key={number}><div className="service-card-top"><span className={`service-icon ${tone}`}>{icon}</span><span>{number}</span></div><h3>{title}</h3><p>{copy}</p><button type="button" aria-label={`Open ${title}`} onClick={signedIn ? onWorkspace : onLogin}>Open workspace <span>↗</span></button></article>)}
+          </div>
+        </section>
+
+        <section className="home-demo-access" id="contact">
+          <div className="demo-access-visual"><div className="demo-access-mark">MAU</div><div className="demo-access-orbit" /><span>LOCAL WORKSPACE</span></div>
+          <div className="demo-access-copy"><p className="eyebrow">GET STARTED</p><h2>Explore the clinic workspace.</h2><p>Sign in with the local demo account or create an account to see every clinic dashboard and interaction.</p>
+            {demoPassword && <div className="demo-credential-card"><div><span>DEMO EMAIL</span><strong>{demoEmail}</strong></div><div><span>DEMO USERNAME</span><strong>{demoUsername || "Use your email"}</strong></div><div><span>DEMO PASSWORD</span><strong>{demoPassword}</strong></div><button type="button" onClick={copyCredentials}>Copy credentials</button></div>}
+            <div className="demo-warning"><span>i</span><p>Demo authentication is browser-only and is <strong>not secure for production.</strong> Never enter real patient information.</p></div>
+            <button type="button" className="primary-button demo-access-button" onClick={signedIn ? onWorkspace : onLogin}>{signedIn ? "Open your workspace" : "Sign in or create account"} <span>→</span></button>
+          </div>
+        </section>
+      </main>
+      <footer className="home-footer"><div className="footer-brand"><span className="brand-mark brand-mark-small">MAU</span><span><strong>Mekdela Amba University Clinic</strong><small>Local demo workspace</small></span></div><span>© {new Date().getFullYear()} · Built for the MAU campus community</span><button type="button" onClick={onLogin}>Clinic workspace <span>→</span></button></footer>
+    </div>
+  );
+}
+
+function Toast({ toast, onDismiss }) {
+  if (!toast) return null;
+  return <div className={`toast-message toast-${toast.type || "success"}`} role="status"><span>{toast.type === "error" ? "!" : "✓"}</span><p>{toast.message}</p><button type="button" onClick={onDismiss} aria-label="Dismiss notification">×</button></div>;
+}
+
+function StartupError({ message, onReset }) {
+  return <main className="startup-screen"><div className="startup-card"><span className="brand-mark">MAU</span><p className="eyebrow">LOCAL DEMO STORAGE</p><h1>Unable to load clinic workspace</h1><p>{message}</p><button type="button" className="primary-button" onClick={onReset}>Clear local demo data and reload</button><small>This removes local demo accounts, session, and sample records from this browser.</small></div></main>;
+}
+
+export default function App() {
+  const [authReady, setAuthReady] = useState(false);
+  const [startupError, setStartupError] = useState("");
+  const [session, setSession] = useState(null);
+  const [accounts, setAccounts] = useState([]);
+  const [page, setPage] = useState("home");
+  const [activeDashboard, setActiveDashboard] = useState("director");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [clinicData, setClinicData] = useState(() => loadClinicData().data);
+  const [dataWarning, setDataWarning] = useState(() => loadClinicData().warning);
+  const [toast, setToast] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    async function initialize() {
+      try {
+        const users = await initializeDemoAccounts();
+        const savedSession = restoreDemoSession();
+        if (active) {
+          setAccounts(users);
+          setSession(savedSession);
+          if (savedSession) setPage("workspace");
+        }
+      } catch (error) {
+        if (active) setStartupError(error.message || "Could not read the local demo account or session.");
+      } finally {
+        if (active) setAuthReady(true);
+      }
+    }
+    initialize();
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (dataWarning && dataWarning !== STORAGE_WARNING) return;
+
+    const persisted = safeStorage.setItem(DATA_KEY, JSON.stringify(clinicData));
+    if (!persisted) {
+      setDataWarning(STORAGE_WARNING);
+    } else if (dataWarning === STORAGE_WARNING) {
+      setDataWarning("");
+    }
+  }, [clinicData, dataWarning]);
+
+  useEffect(() => {
+    if (!toast) return undefined;
+    const timer = window.setTimeout(() => setToast(null), 4200);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  const notify = (message, type = "success") => setToast({ id: Date.now(), message, type });
+  const onDataUpdate = (update, action = "Updated clinic data") => {
+    const timestamp = new Date();
+    const auditEntry = {
+      id: `AU-${timestamp.getTime()}`,
+      time: timestamp.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      actor: session?.user?.name || "Clinic demo user",
+      action,
+      target: "Clinic workspace",
+    };
+    setClinicData((current) => {
+      const next = update(current);
+      return { ...next, auditLogs: [auditEntry, ...(next.auditLogs || current.auditLogs || [])].slice(0, 120) };
+    });
+  };
+
+  const notifications = useMemo(() => [
+    ...clinicData.notices.map((notice) => ({ title: notice.title, detail: notice.detail, tone: notice.tone })),
+    ...clinicData.emergencyCases.filter((item) => item.disposition === "Awaiting decision").map((item) => ({ title: `${item.severity} arrival · ${item.patientName}`, detail: item.complaint, tone: "red" })),
+    ...clinicData.inventory.filter((item) => item.stock <= item.lowStock).map((item) => ({ title: `Low stock · ${item.name}`, detail: `${item.stock} ${item.unit} available`, tone: "amber" })),
+  ], [clinicData]);
+
+  const sidebarCounts = {
+    reception: clinicData.patients.filter((patient) => patient.checkedIn).length,
+    triage: clinicData.appointments.filter((item) => item.status === "Waiting").length,
+    laboratory: clinicData.labOrders.filter((item) => item.status !== "Completed").length,
+    pharmacy: clinicData.prescriptions.filter((item) => item.status === "Pending").length,
+    emergency: clinicData.emergencyCases.filter((item) => item.disposition === "Awaiting decision").length,
+  };
+
+  const activeDashboardName = dashboardItems.find((item) => item.id === activeDashboard)?.label || "Clinic dashboard";
+  const Dashboard = dashboardComponents[activeDashboard];
+
+  const clearDemoStorage = () => {
+    ["mau_clinic_accounts_v1", "mau_clinic_session_v1", "mau_clinic_remembered_id", "mau_clinic_data_v1", "token", "user"].forEach((key) => safeStorage.removeItem(key));
+    window.location.reload();
+  };
+
+  const resetClinicData = () => {
+    setClinicData(createInitialClinicData());
+    setDataWarning("");
+    notify("Sample clinic data restored.");
+  };
+
+  const onLoginSuccess = (nextSession, message) => {
+    setSession(nextSession);
+    setPage("workspace");
+    setActiveDashboard("director");
+    setAccounts(listDemoAccounts());
+    if (message) notify(message);
+    else notify(`Welcome, ${nextSession.user.name}.`);
+  };
+
+  const onSignOut = () => {
+    signOutDemo();
+    setSession(null);
+    setPage("home");
+    setMobileMenuOpen(false);
+    notify("You have signed out of the local demo.");
+  };
+
+  if (startupError) return <StartupError message={startupError} onReset={clearDemoStorage} />;
+  if (!authReady) return <div className="startup-screen"><div className="startup-loading"><span className="brand-mark">MAU</span><span className="button-spinner" /><p>Preparing your local clinic workspace…</p></div></div>;
+
+  if (!session && page === "login") {
+    return <><Login onSuccess={onLoginSuccess} onBackHome={() => setPage("home")} /><Toast toast={toast} onDismiss={() => setToast(null)} /></>;
+  }
+
+  if (!session || page === "home") {
+    return <><HomePage onLogin={() => setPage("login")} onWorkspace={() => setPage("workspace")} signedIn={Boolean(session)} notify={notify} /><Toast toast={toast} onDismiss={() => setToast(null)} /></>;
   }
 
   return (
-    <div style={styles.root}>
-      <header style={styles.navbar}>
-        <div style={styles.logoContainer}>
-          <div style={styles.logoBadge}>MAU</div>
-          <span style={styles.logoText}>Mekdela Amba University Clinic</span>
-        </div>
-        <nav aria-label="Main navigation" style={styles.navLinks}>
-          {publicPages.map((page) => (
-            <button key={page} onClick={() => showPage(page)} style={currentPage === page ? styles.activeNavLink : styles.navLink} type="button">{page}</button>
-          ))}
-          {isLoggedIn ? (
-            <>
-              <button
-                onClick={() => {
-                  setSelectedDepartment(null);
-                  showPage('Departments');
-                }}
-                style={currentPage === 'Departments' ? styles.activeNavLink : styles.navLink}
-                type="button"
-              >
-                Departments
-              </button>
-              <button onClick={handleLogout} style={styles.logoutNavButton} type="button">Logout</button>
-            </>
-          ) : (
-            <button onClick={() => showPage('Login')} style={styles.loginNavButton} type="button">Login</button>
-          )}
-        </nav>
-      </header>
-
-      <main style={styles.main}>
-        {currentPage === 'Login' && !isLoggedIn && renderLogin()}
-        {currentPage === 'Departments' && isLoggedIn && renderDepartments()}
-        {currentPage === 'Workspace' && isLoggedIn && selectedDepartment && renderWorkspace()}
-        {publicPages.includes(currentPage) && renderPublicPage()}
-      </main>
-
-      <footer style={styles.footer}>
-        <strong>MAU Clinic</strong>
-        <span>Mekdela Amba University · Amhara Region, Ethiopia</span>
-      </footer>
+    <div className="clinic-app-shell">
+      <Navbar
+        user={session.user}
+        activeDashboard={activeDashboard}
+        onDashboardChange={setActiveDashboard}
+        onSignOut={onSignOut}
+        onHome={() => setPage("home")}
+        notifications={notifications}
+        onMenuClick={() => setMobileMenuOpen((open) => !open)}
+      />
+      <div className="workspace-body">
+        <Sidebar
+          activeDashboard={activeDashboard}
+          onDashboardChange={setActiveDashboard}
+          isOpen={mobileMenuOpen}
+          onClose={() => setMobileMenuOpen(false)}
+          counts={sidebarCounts}
+        />
+        <main className="workspace-main">
+          <div className="workspace-crumb"><span>Workspace</span><b>/</b><strong>{activeDashboardName}</strong><span className="crumb-demo">LOCAL DEMO</span></div>
+          {dataWarning && <div className="data-warning-banner" role="alert"><span>!</span><p>{dataWarning}</p><button type="button" onClick={resetClinicData}>Restore sample data</button></div>}
+          <Dashboard
+            data={clinicData}
+            onUpdate={onDataUpdate}
+            accounts={accounts}
+            onAccountsChange={setAccounts}
+            user={session.user}
+            notify={notify}
+          />
+          <footer className="workspace-footer"><span>MAU Clinic Management System</span><span>LOCAL DEMO · Synthetic data only · Not for clinical use</span></footer>
+        </main>
+      </div>
+      <Toast toast={toast} onDismiss={() => setToast(null)} />
     </div>
   );
 }

@@ -15,9 +15,12 @@ function readText(value, maxLength) {
 }
 
 export async function createContactMessage(request, response, next) {
+  if (request.body.website) return response.status(202).json({ received: true });
+
   const fullName = readText(request.body.fullName, 120);
   const universityId = readText(request.body.universityId, 80) || null;
   const email = readText(request.body.email, 254).toLowerCase();
+  const phone = readText(request.body.phone, 40);
   const campus = readText(request.body.campus, 40);
   const subject = readText(request.body.subject, 160);
   const message = readText(request.body.message, 3000);
@@ -25,16 +28,17 @@ export async function createContactMessage(request, response, next) {
   if (
     !fullName ||
     !EMAIL_PATTERN.test(email) ||
+    !phone ||
     !CAMPUSES.includes(campus) ||
     !subject ||
     !message ||
     message.length < 10
   ) {
-    return response.status(400).json({ error: 'Provide a valid name, email, campus, subject, and message of at least 10 characters.' });
+    return response.status(400).json({ error: 'Provide a valid name, email, phone, campus, subject, and message of at least 10 characters.' });
   }
 
   try {
-    const savedMessage = await ContactMessage.create({ fullName, universityId, email, campus, subject, message });
+    const savedMessage = await ContactMessage.create({ fullName, universityId, email, phone, campus, subject, message });
     return response.status(201).json({ messageId: savedMessage.id, receivedAt: savedMessage.createdAt });
   } catch (error) {
     return next(error);
